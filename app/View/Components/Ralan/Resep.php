@@ -11,18 +11,40 @@ class Resep extends Component
 {
     public $heads, $riwayatPeresepan, $resep, $dokter, $noRM, $noRawat, $encryptNoRawat, $encryptNoRM, $dataMetodeRacik;
     public $totalHargaObat, $totalPpn, $totalDenganPpn;
+    public $poli;
     /**
      * Create a new component instance.
      *
      * @return void
      */
-    public function __construct()
+    public function __construct($poli = null)
     {
         $this->noRawat = Request::get('no_rawat');
         $this->noRM = Request::get('no_rm');
         $this->encryptNoRawat = $this->encryptData($this->noRawat);
         $this->encryptNoRM = $this->encryptData($this->noRM);
         $this->dokter = session()->get('username');
+
+        // Prioritas penentuan kd_poli untuk depo farmasi:
+        // 1. Parameter eksplisit $poli
+        // 2. Request parameter 'kd_poli' (misalnya diklik dari tab Rujuk Internal)
+        // 3. Cek rujukan_internal_poli untuk no_rawat ini jika ada
+        // 4. Fallback ke session('kd_poli')
+        $requestPoli = Request::get('kd_poli');
+        if (!empty($poli)) {
+            $this->poli = trim($poli);
+        } elseif (!empty($requestPoli)) {
+            $this->poli = trim($requestPoli);
+        } elseif (!empty(session()->get('kd_poli'))) {
+            $this->poli = trim(session()->get('kd_poli'));
+        } elseif (!empty($this->noRawat)) {
+            $rujukan = DB::table('rujukan_internal_poli')
+                ->where('no_rawat', $this->noRawat)
+                ->first();
+            $this->poli = trim($rujukan->kd_poli ?? '');
+        } else {
+            $this->poli = '';
+        }
         $this->heads = ['Nomor Resep', 'Dokter', 'Tanggal', 'Detail Resep', 'Aksi'];
         $this->riwayatPeresepan = DB::table('reg_periksa')
             ->join('resep_obat', 'reg_periksa.no_rawat', '=', 'resep_obat.no_rawat')
@@ -74,7 +96,7 @@ class Resep extends Component
             'no_rawat' => $this->noRawat,
             'encryptNoRawat' => $this->encryptNoRawat,
             'encryptNoRM' => $this->encryptNoRM,
-            'poli' => session()->get('kd_poli'),
+            'poli' => $this->poli,
             'dataMetodeRacik' => $this->dataMetodeRacik,
             'resepRacikan' => $this->getResepRacikan($this->noRM, session()->get('username')),
             'totalHargaObat' => $this->totalHargaObat,

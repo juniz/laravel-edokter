@@ -41,7 +41,7 @@ class ResepController extends Controller
         $que = '%' . $q . '%';
 
         $depo = DB::table('set_depo_ralan')
-            ->where('kd_poli', $poli)
+            ->where('kd_poli', trim($poli))
             ->first();
 
         if (!$depo) {
@@ -84,7 +84,7 @@ class ResepController extends Controller
         $kode = $input['kode'];
         $bangsal = "";
         if ($status == 'ralan') {
-            $db = DB::table('set_depo_ralan')->where('kd_poli', $kode)->first();
+            $db = DB::table('set_depo_ralan')->where('kd_poli', trim($kode))->first();
             $bangsal = $db?->kd_bangsal;
         } else {
             $db = DB::table('set_depo_ranap')->where('kd_bangsal', $kode)->first();
@@ -131,7 +131,7 @@ class ResepController extends Controller
         // Lakukan validasi dan prepare data terlebih dahulu
         try {
             if ($status == 'Ralan') {
-                $db = DB::table('set_depo_ralan')->where('kd_poli', $kode)->first();
+                $db = DB::table('set_depo_ralan')->where('kd_poli', trim($kode))->first();
                 if (!$db) {
                     Log::error('POST RESEP - Depo ralan tidak ditemukan', ['kd_poli' => $kode]);
                     return response()->json([

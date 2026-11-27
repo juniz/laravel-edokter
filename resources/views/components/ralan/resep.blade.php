@@ -1299,6 +1299,8 @@
                     kandungan:kandungan,
                     jml:jml,
                     satu_resep:satu_resep,
+                    status:'Ralan',
+                    kode:"{{$poli}}",
                     _token:_token,
                 },
                 dataType: 'json',

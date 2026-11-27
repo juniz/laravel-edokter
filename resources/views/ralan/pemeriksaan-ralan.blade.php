@@ -24,7 +24,10 @@
         <livewire:ralan.pasien-tabs :noRawat="request()->get('no_rawat')" />
     </div>
     <div class="col-md-6">
-        @if(session()->get('kd_poli') == 'U017')
+        @php
+            $currentPoli = request()->get('kd_poli') ?: session()->get('kd_poli');
+        @endphp
+        @if($currentPoli == 'U017')
         <x-adminlte-card title="Uji Fungsi KFR" theme="info" collapsible="collapsed" maximizable>
             <livewire:ralan.uji-fungsi-kfr :noRawat="request()->get('no_rawat')" />
         </x-adminlte-card>
@@ -33,12 +36,12 @@
             <livewire:ralan.pemeriksaan :noRawat="request()->get('no_rawat')" :noRm="request()->get('no_rm')" />
             <livewire:ralan.modal.edit-pemeriksaan />
         </x-adminlte-card>
-        @if(session()->get('kd_poli') == 'U002' || session()->get('kd_poli') == 'U003')
+        @if($currentPoli == 'U002' || $currentPoli == 'U003')
             <livewire:ralan.odontogram :noRawat="request()->get('no_rawat')" :noRm="request()->get('no_rm')">
             @endif
             <x-adminlte-card title="Resep" id="resepCard" theme="info" icon="fas fa-lg fa-pills" collapsible="collapsed"
                 maximizable>
-                <x-ralan.resep />
+                <x-ralan.resep :poli="request()->get('kd_poli')" />
             </x-adminlte-card>
             {{-- <x-adminlte-card title="Resep Luar" id="resepLuarCard" theme="info" icon="fas fa-lg fa-pills" collapsible="collapsed"
                 maximizable>
