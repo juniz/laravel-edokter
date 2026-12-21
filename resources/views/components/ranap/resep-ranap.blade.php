@@ -423,12 +423,6 @@
             var kandungan = parseFloat(kandungan);
             var jml = (p1/p2)*jmlRacikan;
             var jml = parseFloat(jml);
-            if(isNaN(kandungan) || isFinite(kandungan)){
-                kandungan = 0;
-            }
-            if(isNaN(jml) || isFinite(jml)){
-                jml = 0;
-            }
             $(".kandungan-"+index).val(kandungan.toFixed(2));
             $(".jml-"+index).val(jml.toFixed(2));
         }
@@ -437,11 +431,8 @@
             var kps = getIndexValue('kps[]', index);
             var jmlRacikan = $('#jumlah_racikan').val();
             var kandungan = $(".kandungan-"+index).val();
-            var jml = (kps*jmlRacikan)/kandungan;
+            var jml = (kandungan/kps)*jmlRacikan;
             var jml = parseFloat(jml);
-            if(isNaN(jml) || isFinite(jml)){
-                jml = 0;
-            }
             $(".jml-"+index).val(jml.toFixed(2));
         }
 
