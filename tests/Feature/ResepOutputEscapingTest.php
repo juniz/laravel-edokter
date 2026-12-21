@@ -102,4 +102,23 @@ class ResepOutputEscapingTest extends TestCase
             );
         }
     }
+
+    public function test_positional_swal_fire_calls_escape_data_arguments(): void
+    {
+        foreach (['components/ralan/resep.blade.php', 'components/ranap/resep-ranap.blade.php'] as $view) {
+            $content = $this->readView($view);
+
+            $this->assertDoesNotMatchRegularExpression(
+                '/Swal\.fire\(\s*(?=\S)(?!\{|swalConfig\b|escapeHtml\(|[\'"])/',
+                $content,
+                "{$view} must escape non-literal 1st positional Swal.fire argument"
+            );
+            $this->assertDoesNotMatchRegularExpression(
+                '/Swal\.fire\(\s*[^,{)][^,)]*,\s*(?=\S)(?!escapeHtml\(|[\'"])/',
+                $content,
+                "{$view} must escape non-literal 2nd positional Swal.fire argument"
+            );
+            $this->assertStringContainsString('escapeHtml(data.pesan', $content);
+        }
+    }
 }

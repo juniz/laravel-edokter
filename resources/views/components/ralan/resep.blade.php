@@ -855,7 +855,7 @@
                                 }else{
                                     Swal.fire(
                                         'Gagal!',
-                                        data.pesan,
+                                        escapeHtml(data.pesan),
                                         'error'
                                     )
                                 }
@@ -864,7 +864,7 @@
                             console.log(data);
                             Swal.fire(
                                 'Gagal!',
-                                data.pesan ?? 'Obat gagal dihapus.',
+                                escapeHtml(data.pesan ?? 'Obat gagal dihapus.'),
                                 'error'
                             )
                         }
@@ -904,7 +904,7 @@
                         success: function(data) {
                             data.status == 'sukses' ? Swal.fire(
                                 'Terhapus!',
-                                data.pesan,
+                                escapeHtml(data.pesan),
                                 'success'
                             ).then((result) => {
                                 if (result.value) {
@@ -912,7 +912,7 @@
                                 }
                             }) : Swal.fire(
                                 'Gagal!',
-                                data.pesan,
+                                escapeHtml(data.pesan),
                                 'error'
                             ).then((result) => {
                                 if (result.value) {
@@ -924,7 +924,7 @@
                             console.log(data);
                             Swal.fire(
                                 'Gagal!',
-                                data.pesan ?? 'Obat gagal dihapus.',
+                                escapeHtml(data.pesan ?? 'Obat gagal dihapus.'),
                                 'error'
                             )
                         }
@@ -1523,7 +1523,7 @@
                             }else{
                                 Swal.fire(
                                     'Gagal!',
-                                    data.pesan,
+                                    escapeHtml(data.pesan),
                                     'error'
                                 )
                             }
@@ -1532,7 +1532,7 @@
                             console.log(data);
                             Swal.fire(
                                 'Gagal!',
-                                data.pesan ?? 'Obat gagal dihapus.',
+                                escapeHtml(data.pesan ?? 'Obat gagal dihapus.'),
                                 'error'
                             )
                         }
