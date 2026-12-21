@@ -258,4 +258,15 @@ class ResepJumlahValidationTest extends TestCase
             'non-numeric' => ['abc'],
         ];
     }
+
+    public function test_racikan_calculation_parses_kandungan_and_never_displays_nan(): void
+    {
+        foreach (['ralan/resep', 'ranap/resep-ranap'] as $view) {
+            $source = file_get_contents(resource_path("views/components/{$view}.blade.php"));
+
+            $this->assertStringContainsString('parseKandungan($(".kandungan-"+index).val())', $source);
+            $this->assertStringContainsString('validateRacikanQty(jumlah, jml, kandungan)', $source);
+            $this->assertDoesNotMatchRegularExpression('/\.val\((kandungan|jml)\.toFixed/', $source);
+        }
+    }
 }
