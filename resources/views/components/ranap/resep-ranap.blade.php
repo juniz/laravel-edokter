@@ -424,17 +424,17 @@
             var kandungan = parseFloat(kandungan);
             var jml = (p1/p2)*jmlRacikan;
             var jml = parseFloat(jml);
-            $(".kandungan-"+index).val(kandungan.toFixed(2));
-            $(".jml-"+index).val(jml.toFixed(2));
+            $(".kandungan-"+index).val(formatHasilHitung(kandungan, 2));
+            $(".jml-"+index).val(formatHasilHitung(jml, 2));
         }
 
         function hitungJml(index){
             var kps = getIndexValue('kps[]', index);
             var jmlRacikan = $('#jumlah_racikan').val();
-            var kandungan = $(".kandungan-"+index).val();
+            var kandungan = parseKandungan($(".kandungan-"+index).val());
             var jml = (kandungan/kps)*jmlRacikan;
             var jml = parseFloat(jml);
-            $(".jml-"+index).val(jml.toFixed(2));
+            $(".jml-"+index).val(formatHasilHitung(jml, 2));
         }
 
     var wrapper = $(".containerResep");
@@ -971,7 +971,7 @@
             let p2 = getValue('p2[]');
             let kandungan = getValue('kandungan[]');
             let jml = getValue('jml[]');
-            if (!validateRacikanQty(jumlah, jml)) {
+            if (!validateRacikanQty(jumlah, jml, kandungan)) {
                 return;
             }
             $.ajax({

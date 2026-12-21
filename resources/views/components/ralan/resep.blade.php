@@ -466,20 +466,20 @@
             // if(isNaN(jml) || isFinite(jml)){
             //     var jml = 0;
             // }
-            $(".kandungan-"+index).val(kandungan.toFixed(1));
-            $(".jml-"+index).val(jml.toFixed(1));
+            $(".kandungan-"+index).val(formatHasilHitung(kandungan, 1));
+            $(".jml-"+index).val(formatHasilHitung(jml, 1));
         }
 
         function hitungJml(index){
             var kps = getIndexValue('kps[]', index);
             var jmlRacikan = $('#jumlah_racikan').val();
-            var kandungan = $(".kandungan-"+index).val();
+            var kandungan = parseKandungan($(".kandungan-"+index).val());
             var jml = (kandungan/kps)*jmlRacikan;
             var jml = parseFloat(jml);
             // if(isNaN(jml) || isFinite(jml)){
             //     var jml = 0;
             // }
-            $(".jml-"+index).val(jml.toFixed(1));
+            $(".jml-"+index).val(formatHasilHitung(jml, 1));
         }
 
 </script>
@@ -1314,7 +1314,7 @@
             let kandungan = getValue('kandungan[]');
             let jml = getValue('jml[]');
             let satu_resep = $('#satu-resep').is(":checked") ? 1 : 0;
-            if (!validateRacikanQty(jumlah, jml)) {
+            if (!validateRacikanQty(jumlah, jml, kandungan)) {
                 return;
             }
             $.ajax({
