@@ -81,8 +81,8 @@
                                 <td class="text-right">Rp {{ number_format($subtotal, 0, ',', '.') }}</td>
                                 <td>{{$r->aturan_pakai}}</td>
                                 <td>
-                                    <button class="btn btn-danger btn-sm"
-                                        onclick='hapusObat("{{$r->no_resep}}", "{{$r->kode_brng}}", event)'>Hapus</button>
+                                    <button type="button" class="btn btn-danger btn-sm btn-hapus-obat"
+                                        data-no-resep="{{$r->no_resep}}" data-kode-brng="{{$r->kode_brng}}">Hapus</button>
                                 </td>
                             </tr>
                             @empty
@@ -289,8 +289,8 @@
                                 <td>{{$r->aturan_pakai}}</td>
                                 <td>{{$r->keterangan}}</td>
                                 <td>
-                                    <button class="btn btn-danger btn-sm"
-                                        onclick='hapusRacikan("{{$r->no_resep}}", "{{$r->no_racik}}", event)'>Hapus</button>
+                                    <button type="button" class="btn btn-danger btn-sm btn-hapus-racikan"
+                                        data-no-resep="{{$r->no_resep}}" data-no-racik="{{$r->no_racik}}">Hapus</button>
                                 </td>
                             </tr>
                             @endforeach
@@ -341,6 +341,7 @@
 @endpush
 
 @push('js')
+@include('components.resep-html-escape')
 @include('components.resep-qty-validation')
 {{-- <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script> --}}
 <script>
@@ -488,7 +489,7 @@
         var x = 0;
         function formatData (data) {
                     var $data = $(
-                        '<b>'+ data.id +'</b> - <i>'+ data.text +'</i>'
+                        '<b>'+ escapeHtml(data.id) +'</b> - <i>'+ escapeHtml(data.text) +'</i>'
                     );
                     return $data;
             };
@@ -606,8 +607,8 @@
             function formatData (data) {
                 var $data = $(
             '<div>' +
-            '<b>'+ data.id +'</b> - <i>'+ data.text +'</i>' +
-            (data.stok ? ' <span class="text-muted"><b>[Stok: ' + data.stok + ']</b></span>' : '') +
+            '<b>'+ escapeHtml(data.id) +'</b> - <i>'+ escapeHtml(data.text) +'</i>' +
+            (data.stok ? ' <span class="text-muted"><b>[Stok: ' + escapeHtml(data.stok) + ']</b></span>' : '') +
             '</div>'
             );
                     return $data;
@@ -630,14 +631,20 @@
         var harga = parseFloat(item.harga_satuan) || 0;
         var jml = parseFloat(item.jml) || 0;
         var subtotal = harga * jml;
-        return '<td>' + (item.nama_brng || '') + '</td>' +
-            '<td>' + (item.tgl_peresepan || '') + ' ' + (item.jam_peresepan || '') + '</td>' +
-            '<td>' + (item.jml || '') + '</td>' +
-            '<td class="text-right">' + formatRupiah(harga) + '</td>' +
-            '<td class="text-right">' + formatRupiah(subtotal) + '</td>' +
-            '<td>' + (item.aturan_pakai || '') + '</td>' +
-            '<td><button class="btn btn-danger btn-sm" onclick="hapusObat(\'' + item.no_resep + '\', \'' + item.kode_brng + '\', event)">Hapus</button></td>';
+        return '<td>' + escapeHtml(item.nama_brng) + '</td>' +
+            '<td>' + escapeHtml(item.tgl_peresepan) + ' ' + escapeHtml(item.jam_peresepan) + '</td>' +
+            '<td>' + escapeHtml(item.jml) + '</td>' +
+            '<td class="text-right">' + escapeHtml(formatRupiah(harga)) + '</td>' +
+            '<td class="text-right">' + escapeHtml(formatRupiah(subtotal)) + '</td>' +
+            '<td>' + escapeHtml(item.aturan_pakai) + '</td>' +
+            '<td><button type="button" class="btn btn-danger btn-sm btn-hapus-obat" data-no-resep="' + escapeHtml(item.no_resep) + '" data-kode-brng="' + escapeHtml(item.kode_brng) + '">Hapus</button></td>';
     }
+    $(document).on('click', '.btn-hapus-obat', function(e) {
+        hapusObat($(this).attr('data-no-resep'), $(this).attr('data-kode-brng'), e);
+    });
+    $(document).on('click', '.btn-hapus-racikan', function(e) {
+        hapusRacikan($(this).attr('data-no-resep'), $(this).attr('data-no-racik'), e);
+    });
     function getValue(name) {
             var data = [];
             var doc = document.getElementsByName(name);
@@ -652,7 +659,6 @@
         function getCopyResep(no_resep, e) {
             e.preventDefault();
             let _token   = $('meta[name="csrf-token"]').attr('content');
-            var trHTML = '';
             $(".table-copy-resep").find("tr.body").remove();
             $.ajax({
                 url:'/ralan/copy/'+no_resep,
@@ -671,15 +677,42 @@
                 success: function(data){
                     // console.log(data);
                     Swal.close();
-                    // OPTIMASI: Build HTML string sekali saja, lalu append (O(n))
-                    var trHTML = '';
-                    data.forEach(function(item) {
-                        trHTML += '<tr class="body"><td><input type="text" name="jml_copyresep[]" multiple="multiple" value="' + item.jml + '" size="5"></td>'
-                                + '<td><input type="hidden" name="kode_brng_copyresep[]" multiple="multiple" value="' + item.kode_brng +'" > ' + item.nama_brng + '</td>'
-                                + '<td><input type="text" name="aturan_copyresep[]" multiple="multiple" value="' + item.aturan_pakai + '"></td>'
-                                + '<td><button type="button" class="btn btn-danger btn-sm remove-copy-resep-row" aria-label="Hapus baris obat"><i class="fa fa-trash"></i></button></td></tr>';
+                    // OPTIMASI: Build DOM rows lalu append sekali saja (O(n))
+                    var rows = [];
+                    (data || []).forEach(function(item) {
+                        var $tr = $('<tr>').addClass('body');
+                        var $jmlInput = $('<input>', {
+                            type: 'text',
+                            name: 'jml_copyresep[]',
+                            multiple: 'multiple',
+                            size: 5
+                        }).val(item.jml ?? '');
+                        var $kodeInput = $('<input>', {
+                            type: 'hidden',
+                            name: 'kode_brng_copyresep[]',
+                            multiple: 'multiple'
+                        }).val(item.kode_brng ?? '');
+                        var $namaSpan = $('<span>').text(item.nama_brng ?? '');
+                        var $aturanInput = $('<input>', {
+                            type: 'text',
+                            name: 'aturan_copyresep[]',
+                            multiple: 'multiple'
+                        }).val(item.aturan_pakai ?? '');
+                        var $removeBtn = $('<button>', {
+                            type: 'button',
+                            class: 'btn btn-danger btn-sm remove-copy-resep-row',
+                            'aria-label': 'Hapus baris obat'
+                        }).append($('<i>', { class: 'fa fa-trash' }));
+
+                        $tr.append(
+                            $('<td>').append($jmlInput),
+                            $('<td>').append($kodeInput, ' ', $namaSpan),
+                            $('<td>').append($aturanInput),
+                            $('<td>').append($removeBtn)
+                        );
+                        rows.push($tr);
                     });
-                    $('.tbBodyCopy').append(trHTML);
+                    $('.tbBodyCopy').append(rows);
                     $('#modalCopyResep').modal({
                         backdrop: false,
                         keyboard: false,
@@ -948,13 +981,13 @@
                             confirmButtonText: 'Ok',
                         };
                         if (hasDetailStok) {
-                            var htmlContent = '<p>' + (response.pesan || 'Beberapa obat tidak dapat ditambahkan karena stok tidak mencukupi.') + '</p>';
+                            var htmlContent = '<p>' + escapeHtml(response.pesan || 'Beberapa obat tidak dapat ditambahkan karena stok tidak mencukupi.') + '</p>';
                             htmlContent += '<strong>Obat yang tidak dapat ditambahkan:</strong><ul style="text-align: left; padding-left: 20px; margin-top: 10px;">';
                             response.detail_stok.forEach(function(obat) {
                                 var namaObat = obat.nama_brng || obat.kode || 'Unknown';
                                 var stokTersedia = obat.stok_tersedia || obat.tersedia || 0;
                                 var jumlahDiminta = obat.jumlah_diminta || obat.diminta || 0;
-                                htmlContent += '<li style="margin-bottom: 8px;"><strong>' + namaObat + '</strong><br><small style="margin-left: 20px;">Stok: ' + stokTersedia + ' | Diminta: ' + jumlahDiminta + '</small></li>';
+                                htmlContent += '<li style="margin-bottom: 8px;"><strong>' + escapeHtml(namaObat) + '</strong><br><small style="margin-left: 20px;">Stok: ' + escapeHtml(stokTersedia) + ' | Diminta: ' + escapeHtml(jumlahDiminta) + '</small></li>';
                             });
                             htmlContent += '</ul>';
                             swalConfig.html = htmlContent;
@@ -997,7 +1030,7 @@
                     }
                     else{
                         // Format pesan dengan detail stok jika tersedia
-                        let htmlContent = '<div style="text-align: left;">' + (response.pesan || 'Terjadi kesalahan');
+                        let htmlContent = '<div style="text-align: left;">' + escapeHtml(response.pesan || 'Terjadi kesalahan');
                         if (response.detail_stok && response.detail_stok.length > 0) {
                             htmlContent += '<br><br><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px; margin-top: 10px;">';
                             response.detail_stok.forEach(function(obat) {
@@ -1005,8 +1038,8 @@
                                 var stokTersedia = obat.stok_tersedia || obat.tersedia || 0;
                                 var jumlahDiminta = obat.jumlah_diminta || obat.diminta || 0;
                                 htmlContent += '<li style="margin-bottom: 8px;">';
-                                htmlContent += '<strong>' + namaObat + '</strong><br>';
-                                htmlContent += '<small style="margin-left: 20px;">Stok tersedia: <strong>' + stokTersedia + '</strong> | Diminta: <strong>' + jumlahDiminta + '</strong></small>';
+                                htmlContent += '<strong>' + escapeHtml(namaObat) + '</strong><br>';
+                                htmlContent += '<small style="margin-left: 20px;">Stok tersedia: <strong>' + escapeHtml(stokTersedia) + '</strong> | Diminta: <strong>' + escapeHtml(jumlahDiminta) + '</strong></small>';
                                 htmlContent += '</li>';
                             });
                             htmlContent += '</ul>';
@@ -1038,7 +1071,7 @@
                     
                     if (xhr.responseJSON) {
                         errorMessage = xhr.responseJSON.pesan || xhr.responseJSON.message || errorMessage;
-                        htmlContent += '<strong>Error:</strong> ' + errorMessage;
+                        htmlContent += '<strong>Error:</strong> ' + escapeHtml(errorMessage);
                         
                         if (xhr.responseJSON.detail_stok && xhr.responseJSON.detail_stok.length > 0) {
                             htmlContent += '<br><br><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px; margin-top: 10px;">';
@@ -1047,15 +1080,15 @@
                                 var stokTersedia = obat.stok_tersedia || obat.tersedia || 0;
                                 var jumlahDiminta = obat.jumlah_diminta || obat.diminta || 0;
                                 htmlContent += '<li style="margin-bottom: 8px;">';
-                                htmlContent += '<strong>' + namaObat + '</strong><br>';
-                                htmlContent += '<small style="margin-left: 20px;">Stok tersedia: <strong>' + stokTersedia + '</strong> | Diminta: <strong>' + jumlahDiminta + '</strong></small>';
+                                htmlContent += '<strong>' + escapeHtml(namaObat) + '</strong><br>';
+                                htmlContent += '<small style="margin-left: 20px;">Stok tersedia: <strong>' + escapeHtml(stokTersedia) + '</strong> | Diminta: <strong>' + escapeHtml(jumlahDiminta) + '</strong></small>';
                                 htmlContent += '</li>';
                             });
                             htmlContent += '</ul>';
                         }
                     } else {
-                        htmlContent += '<strong>Error:</strong> ' + errorMessage;
-                        htmlContent += '<br><br><small>Status: ' + xhr.status + ' ' + xhr.statusText + '</small>';
+                        htmlContent += '<strong>Error:</strong> ' + escapeHtml(errorMessage);
+                        htmlContent += '<br><br><small>Status: ' + escapeHtml(xhr.status) + ' ' + escapeHtml(xhr.statusText) + '</small>';
                     }
                     htmlContent += '</div>';
                     
@@ -1122,13 +1155,13 @@
                             confirmButtonText: 'Ok',
                         };
                         if (hasDetailStok) {
-                            var htmlContent = '<p>' + (response.pesan || 'Beberapa obat tidak dapat ditambahkan karena stok tidak mencukupi.') + '</p>';
+                            var htmlContent = '<p>' + escapeHtml(response.pesan || 'Beberapa obat tidak dapat ditambahkan karena stok tidak mencukupi.') + '</p>';
                             htmlContent += '<strong>Obat yang tidak dapat ditambahkan:</strong><ul style="text-align: left; padding-left: 20px; margin-top: 10px;">';
                             response.detail_stok.forEach(function(obat) {
                                 var namaObat = obat.nama_brng || obat.kode || 'Unknown';
                                 var stokTersedia = obat.stok_tersedia || obat.tersedia || 0;
                                 var jumlahDiminta = obat.jumlah_diminta || obat.diminta || 0;
-                                htmlContent += '<li style="margin-bottom: 8px;"><strong>' + namaObat + '</strong><br><small style="margin-left: 20px;">Stok: ' + stokTersedia + ' | Diminta: ' + jumlahDiminta + '</small></li>';
+                                htmlContent += '<li style="margin-bottom: 8px;"><strong>' + escapeHtml(namaObat) + '</strong><br><small style="margin-left: 20px;">Stok: ' + escapeHtml(stokTersedia) + ' | Diminta: ' + escapeHtml(jumlahDiminta) + '</small></li>';
                             });
                             htmlContent += '</ul>';
                             swalConfig.html = htmlContent;
@@ -1169,7 +1202,7 @@
                     }
                     else{
                         // Format pesan dengan detail stok jika tersedia
-                        let htmlContent = '<div style="text-align: left;">' + (response.pesan || 'Terjadi kesalahan');
+                        let htmlContent = '<div style="text-align: left;">' + escapeHtml(response.pesan || 'Terjadi kesalahan');
                         if (response.detail_stok && response.detail_stok.length > 0) {
                             htmlContent += '<br><br><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px; margin-top: 10px;">';
                             response.detail_stok.forEach(function(obat) {
@@ -1177,8 +1210,8 @@
                                 var stokTersedia = obat.stok_tersedia || obat.tersedia || 0;
                                 var jumlahDiminta = obat.jumlah_diminta || obat.diminta || 0;
                                 htmlContent += '<li style="margin-bottom: 8px;">';
-                                htmlContent += '<strong>' + namaObat + '</strong><br>';
-                                htmlContent += '<small style="margin-left: 20px;">Stok tersedia: <strong>' + stokTersedia + '</strong> | Diminta: <strong>' + jumlahDiminta + '</strong></small>';
+                                htmlContent += '<strong>' + escapeHtml(namaObat) + '</strong><br>';
+                                htmlContent += '<small style="margin-left: 20px;">Stok tersedia: <strong>' + escapeHtml(stokTersedia) + '</strong> | Diminta: <strong>' + escapeHtml(jumlahDiminta) + '</strong></small>';
                                 htmlContent += '</li>';
                             });
                             htmlContent += '</ul>';
@@ -1215,7 +1248,7 @@
                     // FIX: Handle timeout khusus
                     if (status === 'timeout') {
                         errorMessage = 'Request timeout - Server tidak merespon dalam waktu 30 detik';
-                        htmlContent += '<strong>Error:</strong> ' + errorMessage;
+                        htmlContent += '<strong>Error:</strong> ' + escapeHtml(errorMessage);
                         htmlContent += '<br><br><small>Kemungkinan penyebab:</small>';
                         htmlContent += '<ul style="text-align: left; padding-left: 20px; margin-top: 10px;">';
                         htmlContent += '<li>Server sedang sibuk atau hang</li>';
@@ -1225,7 +1258,7 @@
                         htmlContent += '<br><small>Silakan coba lagi atau hubungi administrator.</small>';
                     } else if (xhr.responseJSON) {
                         errorMessage = xhr.responseJSON.pesan || xhr.responseJSON.message || errorMessage;
-                        htmlContent += '<strong>Error:</strong> ' + errorMessage;
+                        htmlContent += '<strong>Error:</strong> ' + escapeHtml(errorMessage);
                         
                         if (xhr.responseJSON.detail_stok && xhr.responseJSON.detail_stok.length > 0) {
                             htmlContent += '<br><br><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px; margin-top: 10px;">';
@@ -1234,19 +1267,19 @@
                                 var stokTersedia = obat.stok_tersedia || obat.tersedia || 0;
                                 var jumlahDiminta = obat.jumlah_diminta || obat.diminta || 0;
                                 htmlContent += '<li style="margin-bottom: 8px;">';
-                                htmlContent += '<strong>' + namaObat + '</strong><br>';
-                                htmlContent += '<small style="margin-left: 20px;">Stok tersedia: <strong>' + stokTersedia + '</strong> | Diminta: <strong>' + jumlahDiminta + '</strong></small>';
+                                htmlContent += '<strong>' + escapeHtml(namaObat) + '</strong><br>';
+                                htmlContent += '<small style="margin-left: 20px;">Stok tersedia: <strong>' + escapeHtml(stokTersedia) + '</strong> | Diminta: <strong>' + escapeHtml(jumlahDiminta) + '</strong></small>';
                                 htmlContent += '</li>';
                             });
                             htmlContent += '</ul>';
                         }
                         
                         if (xhr.responseJSON.error_code) {
-                            htmlContent += '<br><br><small>Error Code: ' + xhr.responseJSON.error_code + '</small>';
+                            htmlContent += '<br><br><small>Error Code: ' + escapeHtml(xhr.responseJSON.error_code) + '</small>';
                         }
                     } else {
-                        htmlContent += '<strong>Error:</strong> ' + errorMessage;
-                        htmlContent += '<br><br><small>Status: ' + xhr.status + ' ' + xhr.statusText + '</small>';
+                        htmlContent += '<strong>Error:</strong> ' + escapeHtml(errorMessage);
+                        htmlContent += '<br><br><small>Status: ' + escapeHtml(xhr.status) + ' ' + escapeHtml(xhr.statusText) + '</small>';
                         if (xhr.status === 0) {
                             htmlContent += '<br><small>Kemungkinan: Koneksi terputus atau server tidak merespon</small>';
                         } else if (xhr.status === 500) {

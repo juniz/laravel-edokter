@@ -81,8 +81,8 @@
                                     <td>{{$r->jml}}</td>
                                     <td>{{$r->aturan_pakai}}</td>
                                     <td>
-                                        <button class="btn btn-danger btn-sm"
-                                            onclick='hapusObat("{{$r->no_resep}}", "{{$r->kode_brng}}", event)'>Hapus</button>
+                                        <button type="button" class="btn btn-danger btn-sm btn-hapus-obat"
+                                            data-no-resep="{{$r->no_resep}}" data-kode-brng="{{$r->kode_brng}}">Hapus</button>
                                     </td>
                                 </tr>
                                 @endforeach
@@ -124,8 +124,8 @@
                                     </ul>
                                 </td>
                                 <td class="align-middle text-center">
-                                    <x-adminlte-button onclick='getCopyResep({{$r->no_resep}}, event)'
-                                        class="mx-auto btn-sm" theme="primary" icon="fa fa-sm fa-fw fa-pen" />
+                                    <x-adminlte-button type="button" data-no-resep="{{$r->no_resep}}"
+                                        class="mx-auto btn-sm btn-copy-resep" theme="primary" icon="fa fa-sm fa-fw fa-pen" />
                                 </td>
                             </tr>
                             @endforeach
@@ -247,8 +247,8 @@
                                     <td>{{$r->aturan_pakai}}</td>
                                     <td>{{$r->keterangan}}</td>
                                     <td>
-                                        <button class="btn btn-danger btn-sm"
-                                            onclick='hapusRacikan("{{$r->no_resep}}", "{{$r->no_racik}}", event)'>Hapus</button>
+                                        <button type="button" class="btn btn-danger btn-sm btn-hapus-racikan"
+                                            data-no-resep="{{$r->no_resep}}" data-no-racik="{{$r->no_racik}}">Hapus</button>
                                     </td>
                                 </tr>
                                 @endforeach
@@ -296,6 +296,7 @@
 @endpush
 
 @push('js')
+@include('components.resep-html-escape')
 @include('components.resep-qty-validation')
 {{-- <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script> --}}
 <script>
@@ -441,7 +442,7 @@
         var x = 0;
         function formatData (data) {
                     var $data = $(
-                        '<b>'+ data.id +'</b> - <i>'+ data.text +'</i>'
+                        '<b>'+ escapeHtml(data.id) +'</b> - <i>'+ escapeHtml(data.text) +'</i>'
                     );
                     return $data;
             };
@@ -562,7 +563,7 @@
 
         function formatData (data) {
                 var $data = $(
-                    '<b>'+ data.id +'</b> - <i>'+ data.text +'</i>'
+                    '<b>'+ escapeHtml(data.id) +'</b> - <i>'+ escapeHtml(data.text) +'</i>'
                 );
                 return $data;
         };
@@ -578,10 +579,19 @@
             return data;
         }
 
+        $(document).on('click', '.btn-hapus-obat', function(e) {
+            hapusObat($(this).attr('data-no-resep'), $(this).attr('data-kode-brng'), e);
+        });
+        $(document).on('click', '.btn-hapus-racikan', function(e) {
+            hapusRacikan($(this).attr('data-no-resep'), $(this).attr('data-no-racik'), e);
+        });
+        $(document).on('click', '.btn-copy-resep', function(e) {
+            getCopyResep($(this).attr('data-no-resep'), e);
+        });
+
         function getCopyResep(no_resep, e) {
             e.preventDefault();
             let _token   = $('meta[name="csrf-token"]').attr('content');
-            var trHTML = '';
             $(".table-copy-resep").find("tr.body").remove();
             $.ajax({
                 url:'/ranap/copy/'+no_resep,
@@ -600,13 +610,41 @@
                 success: function(data){
                     // console.log(data);
                     Swal.close();
-                    $.each(data, function (i, item) {
-                        trHTML += '<tr class="body"><td><input type="text" name="jml_copyresep[]" multiple="multiple" value="' + item.jml + '" size="5"></td>'
-                                + '<td><input type="hidden" name="kode_brng_copyresep[]" multiple="multiple" value="' + item.kode_brng +'" > ' + item.nama_brng + '</td>'
-                                + '<td><input type="text" name="aturan_copyresep[]" multiple="multiple" value="' + item.aturan_pakai + '"></td>'
-                                + '<td><button type="button" class="btn btn-danger btn-sm remove-copy-resep-row" aria-label="Hapus baris obat"><i class="fa fa-trash"></i></button></td></tr>';
+                    var rows = [];
+                    $.each(data || [], function (i, item) {
+                        var $tr = $('<tr>').addClass('body');
+                        var $jmlInput = $('<input>', {
+                            type: 'text',
+                            name: 'jml_copyresep[]',
+                            multiple: 'multiple',
+                            size: 5
+                        }).val(item.jml ?? '');
+                        var $kodeInput = $('<input>', {
+                            type: 'hidden',
+                            name: 'kode_brng_copyresep[]',
+                            multiple: 'multiple'
+                        }).val(item.kode_brng ?? '');
+                        var $namaSpan = $('<span>').text(item.nama_brng ?? '');
+                        var $aturanInput = $('<input>', {
+                            type: 'text',
+                            name: 'aturan_copyresep[]',
+                            multiple: 'multiple'
+                        }).val(item.aturan_pakai ?? '');
+                        var $removeBtn = $('<button>', {
+                            type: 'button',
+                            class: 'btn btn-danger btn-sm remove-copy-resep-row',
+                            'aria-label': 'Hapus baris obat'
+                        }).append($('<i>', { class: 'fa fa-trash' }));
+
+                        $tr.append(
+                            $('<td>').append($jmlInput),
+                            $('<td>').append($kodeInput, ' ', $namaSpan),
+                            $('<td>').append($aturanInput),
+                            $('<td>').append($removeBtn)
+                        );
+                        rows.push($tr);
                     });
-                    $('.tbBodyCopy').append(trHTML);
+                    $('.tbBodyCopy').append(rows);
                     $('#modalCopyResep').modal('show');
                 }
             });
@@ -775,10 +813,10 @@
                         var hasDetailStok = response.detail_stok && response.detail_stok.length > 0;
                         var swalConfig = { title: 'Sukses', icon: 'success', confirmButtonText: 'Ok' };
                         if (hasDetailStok) {
-                            var html = '<p>' + (response.pesan || 'Beberapa obat tidak dapat ditambahkan karena stok tidak mencukupi.') + '</p>';
+                            var html = '<p>' + escapeHtml(response.pesan || 'Beberapa obat tidak dapat ditambahkan karena stok tidak mencukupi.') + '</p>';
                             html += '<strong>Obat yang tidak dapat ditambahkan:</strong><ul style="text-align: left; padding-left: 20px;">';
                             response.detail_stok.forEach(function(o) {
-                                html += '<li><strong>' + (o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + (o.stok_tersedia || 0) + ' | Diminta: ' + (o.jumlah_diminta || 0) + '</li>';
+                                html += '<li><strong>' + escapeHtml(o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + escapeHtml(o.stok_tersedia || 0) + ' | Diminta: ' + escapeHtml(o.jumlah_diminta || 0) + '</li>';
                             });
                             html += '</ul>';
                             swalConfig.html = html;
@@ -795,9 +833,9 @@
                     else{
                         var errContent = response.pesan || 'Terjadi kesalahan';
                         if (response.detail_stok && response.detail_stok.length > 0) {
-                            errContent = '<p>' + errContent + '</p><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px;">';
+                            errContent = '<p>' + escapeHtml(errContent) + '</p><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px;">';
                             response.detail_stok.forEach(function(o) {
-                                errContent += '<li><strong>' + (o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + (o.stok_tersedia || 0) + ' | Diminta: ' + (o.jumlah_diminta || 0) + '</li>';
+                                errContent += '<li><strong>' + escapeHtml(o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + escapeHtml(o.stok_tersedia || 0) + ' | Diminta: ' + escapeHtml(o.jumlah_diminta || 0) + '</li>';
                             });
                             errContent += '</ul>';
                             Swal.fire({ title: 'Gagal', html: errContent, icon: 'error', confirmButtonText: 'Ok', width: '600px' });
@@ -812,9 +850,9 @@
                     var errData = response.responseJSON || {};
                     var errContent = errData.pesan || errData.message || response.pesan || 'Terjadi kesalahan';
                     if (errData.detail_stok && errData.detail_stok.length > 0) {
-                        errContent = '<p>' + errContent + '</p><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px;">';
+                        errContent = '<p>' + escapeHtml(errContent) + '</p><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px;">';
                         errData.detail_stok.forEach(function(o) {
-                            errContent += '<li><strong>' + (o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + (o.stok_tersedia || 0) + ' | Diminta: ' + (o.jumlah_diminta || 0) + '</li>';
+                            errContent += '<li><strong>' + escapeHtml(o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + escapeHtml(o.stok_tersedia || 0) + ' | Diminta: ' + escapeHtml(o.jumlah_diminta || 0) + '</li>';
                         });
                         errContent += '</ul>';
                         Swal.fire({ title: 'Error', html: errContent, icon: 'error', confirmButtonText: 'Ok', width: '600px' });
@@ -870,10 +908,10 @@
                         var hasDetailStok = response.detail_stok && response.detail_stok.length > 0;
                         var swalConfig = { title: 'Sukses', icon: 'success', confirmButtonText: 'Ok' };
                         if (hasDetailStok) {
-                            var html = '<p>' + (response.pesan || 'Beberapa obat tidak dapat ditambahkan karena stok tidak mencukupi.') + '</p>';
+                            var html = '<p>' + escapeHtml(response.pesan || 'Beberapa obat tidak dapat ditambahkan karena stok tidak mencukupi.') + '</p>';
                             html += '<strong>Obat yang tidak dapat ditambahkan:</strong><ul style="text-align: left; padding-left: 20px;">';
                             response.detail_stok.forEach(function(o) {
-                                html += '<li><strong>' + (o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + (o.stok_tersedia || 0) + ' | Diminta: ' + (o.jumlah_diminta || 0) + '</li>';
+                                html += '<li><strong>' + escapeHtml(o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + escapeHtml(o.stok_tersedia || 0) + ' | Diminta: ' + escapeHtml(o.jumlah_diminta || 0) + '</li>';
                             });
                             html += '</ul>';
                             swalConfig.html = html;
@@ -890,9 +928,9 @@
                     else{
                         var errContent = response.pesan || 'Terjadi kesalahan';
                         if (response.detail_stok && response.detail_stok.length > 0) {
-                            errContent = '<p>' + errContent + '</p><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px;">';
+                            errContent = '<p>' + escapeHtml(errContent) + '</p><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px;">';
                             response.detail_stok.forEach(function(o) {
-                                errContent += '<li><strong>' + (o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + (o.stok_tersedia || 0) + ' | Diminta: ' + (o.jumlah_diminta || 0) + '</li>';
+                                errContent += '<li><strong>' + escapeHtml(o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + escapeHtml(o.stok_tersedia || 0) + ' | Diminta: ' + escapeHtml(o.jumlah_diminta || 0) + '</li>';
                             });
                             errContent += '</ul>';
                             Swal.fire({ title: 'Gagal', html: errContent, icon: 'error', confirmButtonText: 'Ok', width: '600px' });
@@ -907,9 +945,9 @@
                     var errData = response.responseJSON || {};
                     var errContent = errData.pesan || errData.message || response.pesan || 'Terjadi kesalahan';
                     if (errData.detail_stok && errData.detail_stok.length > 0) {
-                        errContent = '<p>' + errContent + '</p><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px;">';
+                        errContent = '<p>' + escapeHtml(errContent) + '</p><strong>Obat yang stoknya tidak mencukupi:</strong><ul style="text-align: left; padding-left: 20px;">';
                         errData.detail_stok.forEach(function(o) {
-                            errContent += '<li><strong>' + (o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + (o.stok_tersedia || 0) + ' | Diminta: ' + (o.jumlah_diminta || 0) + '</li>';
+                            errContent += '<li><strong>' + escapeHtml(o.nama_brng || o.kode || 'Unknown') + '</strong> - Stok: ' + escapeHtml(o.stok_tersedia || 0) + ' | Diminta: ' + escapeHtml(o.jumlah_diminta || 0) + '</li>';
                         });
                         errContent += '</ul>';
                         Swal.fire({ title: 'Error', html: errContent, icon: 'error', confirmButtonText: 'Ok', width: '600px' });
