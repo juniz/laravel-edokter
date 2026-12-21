@@ -313,6 +313,7 @@
                     <th scope="col">Jumlah</th>
                     <th scope="col">Nama Obat</th>
                     <th scope="col">Aturan Pakai</th>
+                    <th scope="col">Aksi</th>
                 </tr>
             </thead>
             <tbody class="tbBodyCopy">
@@ -320,7 +321,7 @@
         </table>
     </div>
     <x-slot name="footerSlot">
-        <x-adminlte-button class="mr-2" id="simpanCopyResep" theme="primary" label="Simpan" data-dismiss="modal" />
+        <x-adminlte-button class="mr-2" id="simpanCopyResep" theme="primary" label="Simpan" />
         <x-adminlte-button theme="danger" label="Tutup" data-dismiss="modal" />
     </x-slot>
 </x-adminlte-modal>
@@ -340,6 +341,7 @@
 @endpush
 
 @push('js')
+@include('components.resep-qty-validation')
 {{-- <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script> --}}
 <script>
     $(document).on("select2:open", () => {
@@ -674,7 +676,8 @@
                     data.forEach(function(item) {
                         trHTML += '<tr class="body"><td><input type="text" name="jml_copyresep[]" multiple="multiple" value="' + item.jml + '" size="5"></td>'
                                 + '<td><input type="hidden" name="kode_brng_copyresep[]" multiple="multiple" value="' + item.kode_brng +'" > ' + item.nama_brng + '</td>'
-                                + '<td><input type="text" name="aturan_copyresep[]" multiple="multiple" value="' + item.aturan_pakai + '"></td></tr>';
+                                + '<td><input type="text" name="aturan_copyresep[]" multiple="multiple" value="' + item.aturan_pakai + '"></td>'
+                                + '<td><button type="button" class="btn btn-danger btn-sm remove-copy-resep-row" aria-label="Hapus baris obat"><i class="fa fa-trash"></i></button></td></tr>';
                     });
                     $('.tbBodyCopy').append(trHTML);
                     $('#modalCopyResep').modal({
@@ -903,6 +906,9 @@
             let obat = getValue('kode_brng_copyresep[]');
             let jumlah = getValue('jml_copyresep[]');
             let aturan = getValue('aturan_copyresep[]');
+            if (!validateDrugQtyList(jumlah)) {
+                return;
+            }
             var data = {
                 obat:obat,
                 jumlah:jumlah,
@@ -918,18 +924,6 @@
                 data: data,
                 dataType: 'json',
                 timeout: 30000, // FIX: Set timeout 30 detik
-                beforeSend: function() {
-                    $('#modalCopyResep').modal('hide')
-                    Swal.fire({
-                    title: 'Loading....',
-                    allowEscapeKey: false,
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading();
-                    }
-                    });
-            
-                },
                 beforeSend:function() {
                     Swal.fire({
                         title: 'Loading....',
@@ -946,6 +940,7 @@
                     
                     // console.log(response);
                     if(response.status == 'sukses'){
+                        $('#modalCopyResep').modal('hide');
                         var hasDetailStok = response.detail_stok && response.detail_stok.length > 0;
                         var swalConfig = {
                             title: 'Data berhasil disimpan',
@@ -1082,6 +1077,9 @@
             let jumlah = getValue('jumlah[]');
             let aturan = getValue('aturan[]');
             let iter = $('#iter').val();
+            if (!validateDrugQtyList(jumlah)) {
+                return;
+            }
             var form = $("#resepForm");
             var data = {
                 obat:obat,
@@ -1283,6 +1281,9 @@
             let kandungan = getValue('kandungan[]');
             let jml = getValue('jml[]');
             let satu_resep = $('#satu-resep').is(":checked") ? 1 : 0;
+            if (!validateRacikanQty(jumlah, jml)) {
+                return;
+            }
             $.ajax({
                 type: 'POST',
                 url: '/api/resep/racikan/'+"{{$encryptNoRawat}}",
@@ -1357,11 +1358,11 @@
                     
                     var errorMessage = 'Terjadi kesalahan';
                     try {
-                        if (xhr.responseJSON && xhr.responseJSON.message) {
-                            errorMessage = xhr.responseJSON.message;
+                        if (xhr.responseJSON && (xhr.responseJSON.pesan || xhr.responseJSON.message)) {
+                            errorMessage = xhr.responseJSON.pesan || xhr.responseJSON.message;
                         } else if (xhr.responseText) {
                             var errors = JSON.parse(xhr.responseText);
-                            errorMessage = errors.message || errorMessage;
+                            errorMessage = errors.pesan || errors.message || errorMessage;
                         }
                     } catch (e) {
                         errorMessage = xhr.statusText || 'Terjadi kesalahan';

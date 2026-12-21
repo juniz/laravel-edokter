@@ -6,11 +6,124 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 use App\Traits\EnkripsiData;
 
 class ResepController extends Controller
 {
     use EnkripsiData;
+
+    public const RULE_JUMLAH_OBAT = 'required|numeric|gt:0';
+    public const RULE_JUMLAH_RACIKAN = 'required|integer|gt:0';
+
+    private const MSG_JUMLAH_OBAT = 'Jumlah obat wajib diisi dan harus lebih dari 0';
+    private const MSG_JUMLAH_RACIKAN = 'Jumlah racikan wajib diisi, berupa bilangan bulat lebih dari 0';
+
+    private function validationFailureResponse($validator, string $message)
+    {
+        return response()->json([
+            'status' => 'gagal',
+            'pesan' => $message,
+            'message' => $message,
+            'errors' => $validator->errors(),
+        ], 422);
+    }
+
+    private function validateResepJumlah(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'obat' => 'required|array|min:1',
+            'jumlah' => 'required|array|min:1',
+            'jumlah.*' => self::RULE_JUMLAH_OBAT,
+        ], [
+            'obat.required' => 'Obat tidak boleh kosong',
+            'obat.array' => 'Obat tidak boleh kosong',
+            'obat.min' => 'Obat tidak boleh kosong',
+            'jumlah.required' => self::MSG_JUMLAH_OBAT,
+            'jumlah.array' => self::MSG_JUMLAH_OBAT,
+            'jumlah.min' => self::MSG_JUMLAH_OBAT,
+            'jumlah.*.required' => self::MSG_JUMLAH_OBAT,
+            'jumlah.*.numeric' => self::MSG_JUMLAH_OBAT,
+            'jumlah.*.gt' => self::MSG_JUMLAH_OBAT,
+        ]);
+
+        $validator->after(function ($validator) use ($request) {
+            $obat = $request->input('obat');
+            $jumlah = $request->input('jumlah');
+            if (is_array($obat) && is_array($jumlah) && (count($jumlah) !== count($obat) || array_diff_key($obat, $jumlah) !== [])) {
+                $validator->errors()->add('jumlah', self::MSG_JUMLAH_OBAT);
+            }
+        });
+
+        if ($validator->fails()) {
+            $errors = $validator->errors();
+            $message = ($errors->has('jumlah') || $errors->has('jumlah.*'))
+                ? self::MSG_JUMLAH_OBAT
+                : $errors->first();
+
+            return $this->validationFailureResponse($validator, $message);
+        }
+
+        return null;
+    }
+
+    private function validateRacikanInput(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'nama_racikan' => 'required',
+            'aturan_racikan' => 'required',
+            'jumlah_racikan' => self::RULE_JUMLAH_RACIKAN,
+            'metode_racikan' => 'required',
+            'keterangan_racikan' => 'required',
+            'kd_obat' => 'required|array|min:1',
+            'kd_obat.*' => 'required',
+            'p1' => 'required|array|min:1',
+            'p1.*' => 'required',
+            'p2' => 'required|array|min:1',
+            'p2.*' => 'required',
+            'kandungan' => 'required|array|min:1',
+            'kandungan.*' => 'required',
+            'jml' => 'required|array|min:1',
+            'jml.*' => self::RULE_JUMLAH_OBAT,
+        ], [
+            'jumlah_racikan.required' => self::MSG_JUMLAH_RACIKAN,
+            'jumlah_racikan.integer' => self::MSG_JUMLAH_RACIKAN,
+            'jumlah_racikan.gt' => self::MSG_JUMLAH_RACIKAN,
+            'kd_obat.*.required' => 'Obat tidak boleh kosong',
+            'p1.*.required' => 'P1 tidak boleh kosong',
+            'p2.*.required' => 'P2 tidak boleh kosong',
+            'kandungan.*.required' => 'Kandungan tidak boleh kosong',
+            'jml.required' => self::MSG_JUMLAH_OBAT,
+            'jml.array' => self::MSG_JUMLAH_OBAT,
+            'jml.min' => self::MSG_JUMLAH_OBAT,
+            'jml.*.required' => self::MSG_JUMLAH_OBAT,
+            'jml.*.numeric' => self::MSG_JUMLAH_OBAT,
+            'jml.*.gt' => self::MSG_JUMLAH_OBAT,
+        ]);
+
+        $validator->after(function ($validator) use ($request) {
+            $kdObat = $request->input('kd_obat');
+            $jml = $request->input('jml');
+            if (is_array($kdObat) && is_array($jml) && (count($jml) !== count($kdObat) || array_diff_key($kdObat, $jml) !== [])) {
+                $validator->errors()->add('jml', self::MSG_JUMLAH_OBAT);
+            }
+        });
+
+        if ($validator->fails()) {
+            $errors = $validator->errors();
+            if ($errors->has('jumlah_racikan')) {
+                $message = self::MSG_JUMLAH_RACIKAN;
+            } elseif ($errors->has('jml') || $errors->has('jml.*')) {
+                $message = self::MSG_JUMLAH_OBAT;
+            } else {
+                $message = $errors->first();
+            }
+
+            return $this->validationFailureResponse($validator, $message);
+        }
+
+        return null;
+    }
 
     public function getObatRanap(Request $request, $bangsal)
     {
@@ -116,6 +229,10 @@ class ResepController extends Controller
 
     public function postResep(Request $request, $noRawat)
     {
+        if ($validationError = $this->validateResepJumlah($request)) {
+            return $validationError;
+        }
+
         $startTime = microtime(true);
         $dokter = session()->get('username');
         $resObat = $request->get('obat');
@@ -167,17 +284,13 @@ class ResepController extends Controller
         DB::beginTransaction();
         try {
 
-            // Filter obat yang valid (jumlah > 0)
             $obatData = [];
-            for ($i = 0; $i < count($resObat); $i++) {
-                $jml = $resJml[$i];
-                if (!empty($jml) && $jml >= 1) {
-                    $obatData[] = [
-                        'kode' => $resObat[$i],
-                        'jumlah' => $jml,
-                        'aturan' => $resAturan[$i] ?? '-',
-                    ];
-                }
+            foreach ($resObat as $i => $kodeObat) {
+                $obatData[] = [
+                    'kode' => $kodeObat,
+                    'jumlah' => $resJml[$i],
+                    'aturan' => $resAturan[$i] ?? '-',
+                ];
             }
 
             if (empty($obatData)) {
@@ -522,6 +635,10 @@ class ResepController extends Controller
 
     public function postResepRanap(Request $request, $noRawat)
     {
+        if ($validationError = $this->validateResepJumlah($request)) {
+            return $validationError;
+        }
+
         $dokter = $request->get('dokter');
         $resObat = $request->get('obat');
         $resJml = $request->get('jumlah');
@@ -542,13 +659,12 @@ class ResepController extends Controller
             DB::beginTransaction();
             $bangsal = $kode;
 
-            // Filter dan prepare data obat
+            // Prepare data obat
             $obatData = [];
-            for ($i = 0; $i < count($resObat); $i++) {
-                $jml = $resJml[$i] < 1 ? 1 : $resJml[$i];
+            foreach ($resObat as $i => $kodeObat) {
                 $obatData[] = [
-                    'kode' => $resObat[$i],
-                    'jumlah' => $jml,
+                    'kode' => $kodeObat,
+                    'jumlah' => $resJml[$i],
                     'aturan' => $resAturan[$i] ?? '-',
                 ];
             }
@@ -808,6 +924,10 @@ class ResepController extends Controller
 
     public function postResepRacikan(Request $request, $noRawat)
     {
+        if ($validationError = $this->validateRacikanInput($request)) {
+            return $validationError;
+        }
+
         $input = $request->all();
         $namaRacikan = $input['nama_racikan'];
         $aturanPakai = $input['aturan_racikan'];
@@ -827,30 +947,6 @@ class ResepController extends Controller
         $dokter = session()->get('username');
         $status = $request->get('status');
         $kode = $request->get('kode');
-
-        $request->validate([
-            'nama_racikan' => 'required',
-            'aturan_racikan' => 'required',
-            'jumlah_racikan' => 'required',
-            'metode_racikan' => 'required',
-            'keterangan_racikan' => 'required',
-            'kd_obat' => 'required',
-            'kd_obat.*' => 'required',
-            'p1' => 'required',
-            'p1.*' => 'required',
-            'p2' => 'required',
-            'p2.*' => 'required',
-            'kandungan' => 'required',
-            'kandungan.*' => 'required',
-            'jml' => 'required',
-            'jml.*' => 'required',
-        ], [
-            'kd_obat.*.required' => 'Obat tidak boleh kosong',
-            'p1.*.required' => 'P1 tidak boleh kosong',
-            'p2.*.required' => 'P2 tidak boleh kosong',
-            'kandungan.*.required' => 'Kandungan tidak boleh kosong',
-            'jml.*.required' => 'Jumlah tidak boleh kosong',
-        ]);
 
         // if($validate){
         //     return response()->json(['status'=>'gagal', 'message'=>'Data tidak boleh kosong', 'data' => $input]);
@@ -919,13 +1015,13 @@ class ResepController extends Controller
                     'keterangan' => $keteranganRacikan,
                 ]);
 
-            for ($i = 0; $i < count($kdObat); $i++) {
-                $cek = DB::table('resep_dokter_racikan_detail')->where('no_resep', $noResep)->where('no_racik', '1')->where('kode_brng', $kdObat[$i])->first();
+            foreach ($kdObat as $i => $kodeBrng) {
+                $cek = DB::table('resep_dokter_racikan_detail')->where('no_resep', $noResep)->where('no_racik', '1')->where('kode_brng', $kodeBrng)->first();
                 if (empty($cek)) {
                     DB::table('resep_dokter_racikan_detail')->insert([
                         'no_resep' => $noResep,
                         'no_racik' => '1',
-                        'kode_brng' => $kdObat[$i],
+                        'kode_brng' => $kodeBrng,
                         'p1' => $p1[$i],
                         'p2' => $p2[$i],
                         'kandungan' => $kandungan[$i],
@@ -1012,6 +1108,10 @@ class ResepController extends Controller
 
     public function postResepRacikanRanap(Request $request, $noRawat)
     {
+        if ($validationError = $this->validateRacikanInput($request)) {
+            return $validationError;
+        }
+
         $input = $request->all();
         $namaRacikan = $input['nama_racikan'];
         $aturanPakai = $input['aturan_racikan'];
@@ -1027,24 +1127,6 @@ class ResepController extends Controller
 
         $no_rawat = $this->decryptData($noRawat);
         $dokter = session()->get('username');
-
-        $request->validate([
-            'nama_racikan' => 'required',
-            'aturan_racikan' => 'required',
-            'jumlah_racikan' => 'required',
-            'metode_racikan' => 'required',
-            'keterangan_racikan' => 'required',
-            'kd_obat' => 'required',
-            'kd_obat.*' => 'required',
-            'p1' => 'required',
-            'p1.*' => 'required',
-            'p2' => 'required',
-            'p2.*' => 'required',
-            'kandungan' => 'required',
-            'kandungan.*' => 'required',
-            'jml' => 'required',
-            'jml.*' => 'required',
-        ]);
 
         // if($validate){
         //     return response()->json(['status'=>'gagal', 'message'=>'Data tidak boleh kosong', 'data' => $input]);
@@ -1083,11 +1165,11 @@ class ResepController extends Controller
                     'keterangan' => $keteranganRacikan,
                 ]);
 
-            for ($i = 0; $i < count($kdObat); $i++) {
+            foreach ($kdObat as $i => $kodeBrng) {
                 DB::table('resep_dokter_racikan_detail')->insert([
                     'no_resep' => $noResep,
                     'no_racik' => '1',
-                    'kode_brng' => $kdObat[$i],
+                    'kode_brng' => $kodeBrng,
                     'p1' => $p1[$i],
                     'p2' => $p2[$i],
                     'kandungan' => $kandungan[$i],
